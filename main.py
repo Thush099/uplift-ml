@@ -1,7 +1,9 @@
 """CLI entry point for causal uplift modeling and S/T/X-learner benchmarking."""
 
 import argparse
+import csv
 import math
+import sys
 from typing import Dict, Optional
 
 import pandas as pd
@@ -49,6 +51,53 @@ def _format_subgroup_summary(df: pd.DataFrame) -> str:
     for name, row in summary.iterrows():
         lines.append(f"  - {name:<14} n={int(row['count']):>4} | true_cate={row['mean_true_cate']:+.4f}")
     return "\n".join(lines)
+
+
+DECILES_CSV_FIELDS = (
+    "model",
+    "decile",
+    "n_samples",
+    "n_treated",
+    "n_control",
+    "mean_predicted_uplift",
+    "mean_outcome_treated",
+    "mean_outcome_control",
+    "observed_uplift",
+)
+
+
+def write_deciles_csv(
+    named_reports: list[tuple[str, EvaluationReport]], path: str
+) -> None:
+    """Write uplift-by-decile rows for one or more fitted models to a CSV."""
+    with open(path, "w", newline="") as fh:
+        writer = csv.writer(fh)
+        writer.writerow(DECILES_CSV_FIELDS)
+        for model_name, report in named_reports:
+            for d in report.uplift_by_decile:
+                writer.writerow(
+                    [
+                        model_name,
+                        d.decile,
+                        d.n_samples,
+                        d.n_treated,
+                        d.n_control,
+                        d.mean_predicted_uplift,
+                        d.mean_outcome_treated,
+                        d.mean_outcome_control,
+                        d.observed_uplift,
+                    ]
+                )
+
+
+def _export_deciles(
+    named_reports: list[tuple[str, EvaluationReport]], path: str
+) -> Optional[str]:
+    try:
+        write_deciles_csv(named_reports, path)
+    except OSError as exc:
+        return f"error: cannot write deciles CSV '{path}': {exc}"
+    return None
 
 
 def _format_deciles(model_name: str, report: EvaluationReport) -> str:
@@ -119,6 +168,13 @@ def build_parser() -> argparse.ArgumentParser:
         help="Random seed (default: 42).",
     )
     parser.add_argument(
+        "--deciles-csv",
+        "--deciles_csv",
+        dest="deciles_csv",
+        default=None,
+        help="Optional path to write uplift-by-decile rows for every fitted model to a CSV.",
+    )
+    parser.add_argument(
         "--min-qini",
         type=float,
         default=None,
@@ -160,6 +216,13 @@ def main(argv: Optional[list[str]] = None) -> int:
         print(_format_benchmark_table(results))
         print(_format_subgroup_summary(df))
         print(_format_deciles("X-learner", results["X-learner"].report))
+        if args.deciles_csv:
+            error = _export_deciles(
+                [(name, res.report) for name, res in results.items()], args.deciles_csv
+            )
+            if error:
+                print(error, file=sys.stderr)
+                return 2
         return exit_code_for([res.report for res in results.values()], args.min_qini)
 
     try:
@@ -183,6 +246,13 @@ def main(argv: Optional[list[str]] = None) -> int:
         }
         print(_format_benchmark_table(results))
         print(_format_deciles("X-learner", results["X-learner"].report))
+        if args.deciles_csv:
+            error = _export_deciles(
+                [(name, res.report) for name, res in results.items()], args.deciles_csv
+            )
+            if error:
+                print(error, file=sys.stderr)
+                return 2
         return exit_code_for([res.report for res in results.values()], args.min_qini)
 
     config = Config(
@@ -207,6 +277,11 @@ def main(argv: Optional[list[str]] = None) -> int:
     if r.pehe is not None:
         print(f"PEHE (RMSE vs true CATE)={r.pehe:.4f}")
     print(_format_deciles(args.model_type, r))
+    if args.deciles_csv:
+        error = _export_deciles([(args.model_type, r)], args.deciles_csv)
+        if error:
+            print(error, file=sys.stderr)
+            return 2
     return exit_code_for([r], args.min_qini)
 
 

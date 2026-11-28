@@ -105,6 +105,15 @@ coefficient falls below the threshold, and the threshold must be a finite number
 python main.py --data-path path/to/experiment.csv --min-qini 0.15
 ```
 
+### Exporting uplift-by-decile results
+
+Pass `--deciles-csv` to write the uplift-by-decile table for every fitted model to a
+CSV (one row per model and decile), for lift-curve plotting or downstream analysis:
+
+```bash
+python main.py --data-path path/to/experiment.csv --model-type all --deciles-csv deciles.csv
+```
+
 ### Benchmark Output (`python main.py`)
 
 ```text

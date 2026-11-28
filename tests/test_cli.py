@@ -138,3 +138,29 @@ def test_cli_missing_dataset_reports_clean_error(tmp_path, capsys):
         main(["--data-path", str(tmp_path / "nope.csv")])
     assert excinfo.value.code == 2
     assert "Dataset file not found" in capsys.readouterr().err
+
+
+def test_cli_exports_deciles_csv_for_all_models(tmp_path):
+    from main import main
+
+    csv_path = tmp_path / "deciles.csv"
+    assert (
+        main(["--n-samples", "400", "--model-type", "all", "--deciles-csv", str(csv_path)])
+        == 0
+    )
+    rows = csv_path.read_text().strip().splitlines()
+    assert rows[0].startswith("model,decile,n_samples")
+    models = {row.split(",")[0] for row in rows[1:]}
+    assert models == {"S-learner", "T-learner", "X-learner"}
+
+
+def test_cli_deciles_csv_write_failure_is_clean(tmp_path, capsys):
+    import pytest
+
+    from main import main
+
+    blocked = tmp_path / "a-directory"
+    blocked.mkdir()
+    code = main(["--n-samples", "400", "--deciles-csv", str(blocked)])
+    assert code == 2
+    assert "cannot write deciles CSV" in capsys.readouterr().err
