@@ -131,6 +131,16 @@ def test_cli_non_finite_min_qini_reports_clean_error(capsys):
     assert "min-qini" in capsys.readouterr().err
 
 
+def test_cli_bad_n_samples_reports_clean_error(capsys):
+    import pytest
+
+    # A degenerate synthetic-sample count must yield a clean error, not a raw traceback.
+    with pytest.raises(SystemExit) as excinfo:
+        main(["--demo", "--n-samples", "0"])
+    assert excinfo.value.code == 2
+    assert "n_samples" in capsys.readouterr().err
+
+
 def test_cli_missing_dataset_reports_clean_error(tmp_path, capsys):
     import pytest
 

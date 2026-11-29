@@ -282,7 +282,10 @@ def main(argv: Optional[list[str]] = None) -> int:
 
     if args.demo or args.data_path is None:
         config = Config(model_type="all", random_state=args.seed)
-        df, results = run_benchmark(n_samples=args.n_samples, config=config)
+        try:
+            df, results = run_benchmark(n_samples=args.n_samples, config=config)
+        except ValueError as exc:
+            parser.error(str(exc))
         print(_format_benchmark_table(results))
         print(_format_subgroup_summary(df))
         print(_format_deciles("X-learner", results["X-learner"].report))

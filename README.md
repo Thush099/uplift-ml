@@ -83,7 +83,7 @@ Use `--model-type all` to benchmark all three meta-learners on your CSV.
 | Flag | Default | Meaning |
 |---|---:|---|
 | `--demo` | off | Run the synthetic heterogeneous CATE benchmark |
-| `--n-samples` | `3000` | Synthetic sample count for benchmark mode |
+| `--n-samples` | `3000` | Synthetic sample count for benchmark mode (minimum 20) |
 | `--data-path` | none | Input CSV dataset (omit for the synthetic benchmark) |
 | `--model-type` | — | `S-learner`, `T-learner`, `X-learner`, or `all` |
 | `--outcome-var` | `outcome` | Outcome column name |
