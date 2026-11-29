@@ -154,6 +154,40 @@ def test_cli_exports_deciles_csv_for_all_models(tmp_path):
     assert models == {"S-learner", "T-learner", "X-learner"}
 
 
+def test_cli_qini_csv_write_failure_is_clean(tmp_path, capsys):
+    import pytest
+
+    from main import main
+
+    blocked = tmp_path / "a-directory"
+    blocked.mkdir()
+    code = main(["--n-samples", "400", "--qini-csv", str(blocked)])
+    assert code == 2
+    assert "cannot write Qini CSV" in capsys.readouterr().err
+
+
+def test_cli_exports_qini_csv_for_all_models(tmp_path):
+    from main import main
+
+    csv_path = tmp_path / "qini.csv"
+    assert (
+        main(["--n-samples", "400", "--model-type", "all", "--qini-csv", str(csv_path)])
+        == 0
+    )
+    rows = csv_path.read_text().strip().splitlines()
+    assert rows[0] == "model,target_fraction,model_cum_uplift,random_cum_uplift,oracle_cum_uplift"
+    models = {row.split(",")[0] for row in rows[1:]}
+    assert models == {"S-learner", "T-learner", "X-learner"}
+    for model in models:
+        pts = [row.split(",") for row in rows[1:] if row.split(",")[0] == model]
+        assert abs(float(pts[0][1]) - 0.0) < 1e-9  # target fractions start at 0
+        assert abs(float(pts[-1][1]) - 1.0) < 1e-9  # and end at 1
+        final = float(pts[-1][2])
+        for p in pts:  # random baseline is the straight line to the model's final uplift
+            assert abs(float(p[3]) - float(p[1]) * final) < 1e-6
+        assert len(pts) == len([r for r in rows[1:] if r.split(",")[0] == "S-learner"])
+
+
 def test_cli_deciles_csv_write_failure_is_clean(tmp_path, capsys):
     import pytest
 

@@ -51,6 +51,8 @@ class EvaluationReport:
     pehe: Optional[float] = None
     true_ate: Optional[float] = None
     uplift_by_decile: List[DecileMetric] = field(default_factory=list)
+    qini_curve: List[float] = field(default_factory=list)
+    oracle_qini_curve: List[float] = field(default_factory=list)
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -70,6 +72,8 @@ class EvaluationReport:
             "pehe": self.pehe,
             "true_ate": self.true_ate,
             "uplift_by_decile": [d.to_dict() for d in self.uplift_by_decile],
+            "qini_curve": self.qini_curve,
+            "oracle_qini_curve": self.oracle_qini_curve,
         }
 
 
@@ -115,7 +119,7 @@ class UpliftEvaluator:
         observed_ate = treated_mean - control_mean
         predicted_ate = float(np.mean(pred))
 
-        qini_auc, random_qini_auc, qini_coeff = self._compute_qini(y, t, pred)
+        qini_auc, random_qini_auc, qini_coeff, q_model, q_opt = self._compute_qini(y, t, pred)
         auuc, random_auuc = self._compute_auuc(y, t, pred)
         deciles = self._compute_uplift_by_decile(y, t, pred)
 
@@ -147,6 +151,8 @@ class UpliftEvaluator:
             pehe=pehe,
             true_ate=true_ate,
             uplift_by_decile=deciles,
+            qini_curve=q_model.tolist(),
+            oracle_qini_curve=q_opt.tolist(),
         )
 
     @staticmethod
@@ -165,7 +171,7 @@ class UpliftEvaluator:
 
     def _compute_qini(
         self, y: np.ndarray, t: np.ndarray, pred: np.ndarray
-    ) -> tuple[float, float, float]:
+    ) -> tuple[float, float, float, np.ndarray, np.ndarray]:
         n = len(y)
         x = np.arange(0, n + 1, dtype=float) / n
 
@@ -182,7 +188,7 @@ class UpliftEvaluator:
 
         denom = opt_qini_auc - random_qini_auc
         qini_coeff = (qini_auc - random_qini_auc) / denom if abs(denom) > 1e-12 else 0.0
-        return qini_auc, random_qini_auc, float(qini_coeff)
+        return qini_auc, random_qini_auc, float(qini_coeff), q_model, q_opt
 
     @staticmethod
     def _compute_auuc(y: np.ndarray, t: np.ndarray, pred: np.ndarray) -> tuple[float, float]:

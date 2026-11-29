@@ -14,6 +14,24 @@ def test_evaluator_rejects_invalid_decile_count(n_deciles):
         UpliftEvaluator(n_deciles=n_deciles)
 
 
+def test_qini_curves_are_populated_and_round_trip_through_to_dict():
+    rng = np.random.default_rng(3)
+    n = 120
+    t = rng.binomial(1, 0.5, size=n)
+    y = rng.binomial(1, 0.4 + 0.2 * t).astype(float)
+    pred = rng.normal(size=n)
+
+    report = UpliftEvaluator(n_deciles=4).evaluate(y_true=y, treatment=t, uplift_pred=pred)
+
+    assert len(report.qini_curve) == n + 1
+    assert len(report.oracle_qini_curve) == n + 1
+    assert all(np.isfinite(report.qini_curve))
+    assert all(np.isfinite(report.oracle_qini_curve))
+    dumped = report.to_dict()
+    assert dumped["qini_curve"] == report.qini_curve
+    assert dumped["oracle_qini_curve"] == report.oracle_qini_curve
+
+
 def test_evaluator_perfect_vs_reversed_ranking_and_pehe():
     rng = np.random.default_rng(9)
     n = 400

@@ -114,6 +114,21 @@ CSV (one row per model and decile), for lift-curve plotting or downstream analys
 python main.py --data-path path/to/experiment.csv --model-type all --deciles-csv deciles.csv
 ```
 
+### Exporting the Qini curve
+
+The Qini curve — the canonical uplift plot — is computed for every model but only its
+scalar summary is shown. Pass `--qini-csv` to write the full curve (target fraction vs.
+cumulative uplift for the model, the random baseline, and the oracle upper bound), ready
+to plot:
+
+```bash
+python main.py --data-path path/to/experiment.csv --model-type all --qini-csv qini.csv
+```
+
+Each model contributes one row per target fraction from `0` to `1`, so a Qini figure is a
+single `plot(target_fraction, model_cum_uplift)` overlaid with the `random_cum_uplift`
+line and `oracle_cum_uplift` bound.
+
 ### Benchmark Output (`python main.py`)
 
 ```text

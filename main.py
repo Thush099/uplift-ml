@@ -100,6 +100,69 @@ def _export_deciles(
     return None
 
 
+QINI_CSV_FIELDS = (
+    "model",
+    "target_fraction",
+    "model_cum_uplift",
+    "random_cum_uplift",
+    "oracle_cum_uplift",
+)
+
+
+def write_qini_csv(
+    named_reports: list[tuple[str, EvaluationReport]], path: str
+) -> None:
+    """Write Qini-curve points (model vs random baseline vs oracle) for plotting."""
+    with open(path, "w", newline="") as fh:
+        writer = csv.writer(fh)
+        writer.writerow(QINI_CSV_FIELDS)
+        for model_name, report in named_reports:
+            curve = report.qini_curve
+            oracle = report.oracle_qini_curve
+            if not curve:
+                continue
+            n = len(curve) - 1
+            final = curve[-1]
+            for i, model_v in enumerate(curve):
+                frac = i / n if n else 0.0
+                writer.writerow(
+                    [
+                        model_name,
+                        frac,
+                        model_v,
+                        frac * final,
+                        oracle[i] if i < len(oracle) else None,
+                    ]
+                )
+
+
+def _export_qini(
+    named_reports: list[tuple[str, EvaluationReport]], path: str
+) -> Optional[str]:
+    try:
+        write_qini_csv(named_reports, path)
+    except OSError as exc:
+        return f"error: cannot write Qini CSV '{path}': {exc}"
+    return None
+
+
+def _export_csvs(
+    named_reports: list[tuple[str, EvaluationReport]],
+    deciles_path: Optional[str],
+    qini_path: Optional[str],
+) -> Optional[str]:
+    """Write the optional deciles/Qini CSV exports, returning the first error."""
+    if deciles_path:
+        error = _export_deciles(named_reports, deciles_path)
+        if error:
+            return error
+    if qini_path:
+        error = _export_qini(named_reports, qini_path)
+        if error:
+            return error
+    return None
+
+
 def _format_deciles(model_name: str, report: EvaluationReport) -> str:
     lines = [
         "",
@@ -175,6 +238,13 @@ def build_parser() -> argparse.ArgumentParser:
         help="Optional path to write uplift-by-decile rows for every fitted model to a CSV.",
     )
     parser.add_argument(
+        "--qini-csv",
+        "--qini_csv",
+        dest="qini_csv",
+        default=None,
+        help="Optional path to write Qini-curve points (model, random, oracle) for plotting.",
+    )
+    parser.add_argument(
         "--min-qini",
         type=float,
         default=None,
@@ -216,13 +286,12 @@ def main(argv: Optional[list[str]] = None) -> int:
         print(_format_benchmark_table(results))
         print(_format_subgroup_summary(df))
         print(_format_deciles("X-learner", results["X-learner"].report))
-        if args.deciles_csv:
-            error = _export_deciles(
-                [(name, res.report) for name, res in results.items()], args.deciles_csv
-            )
-            if error:
-                print(error, file=sys.stderr)
-                return 2
+        error = _export_csvs(
+            [(name, res.report) for name, res in results.items()], args.deciles_csv, args.qini_csv
+        )
+        if error:
+            print(error, file=sys.stderr)
+            return 2
         return exit_code_for([res.report for res in results.values()], args.min_qini)
 
     try:
@@ -246,13 +315,12 @@ def main(argv: Optional[list[str]] = None) -> int:
         }
         print(_format_benchmark_table(results))
         print(_format_deciles("X-learner", results["X-learner"].report))
-        if args.deciles_csv:
-            error = _export_deciles(
-                [(name, res.report) for name, res in results.items()], args.deciles_csv
-            )
-            if error:
-                print(error, file=sys.stderr)
-                return 2
+        error = _export_csvs(
+            [(name, res.report) for name, res in results.items()], args.deciles_csv, args.qini_csv
+        )
+        if error:
+            print(error, file=sys.stderr)
+            return 2
         return exit_code_for([res.report for res in results.values()], args.min_qini)
 
     config = Config(
@@ -277,11 +345,10 @@ def main(argv: Optional[list[str]] = None) -> int:
     if r.pehe is not None:
         print(f"PEHE (RMSE vs true CATE)={r.pehe:.4f}")
     print(_format_deciles(args.model_type, r))
-    if args.deciles_csv:
-        error = _export_deciles([(args.model_type, r)], args.deciles_csv)
-        if error:
-            print(error, file=sys.stderr)
-            return 2
+    error = _export_csvs([(args.model_type, r)], args.deciles_csv, args.qini_csv)
+    if error:
+        print(error, file=sys.stderr)
+        return 2
     return exit_code_for([r], args.min_qini)
 
 
