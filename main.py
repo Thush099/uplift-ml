@@ -309,10 +309,13 @@ def main(argv: Optional[list[str]] = None) -> int:
             random_state=args.seed,
         )
         pipeline = UpliftPipeline(config=config)
-        results = {
-            m: pipeline.run_on_dataframe(raw_df, model_type=m, true_cate=true_cate)
-            for m in VALID_MODEL_TYPES
-        }
+        try:
+            results = {
+                m: pipeline.run_on_dataframe(raw_df, model_type=m, true_cate=true_cate)
+                for m in VALID_MODEL_TYPES
+            }
+        except ValueError as exc:
+            parser.error(str(exc))
         print(_format_benchmark_table(results))
         print(_format_deciles("X-learner", results["X-learner"].report))
         error = _export_csvs(
@@ -331,7 +334,10 @@ def main(argv: Optional[list[str]] = None) -> int:
         random_state=args.seed,
     )
     pipeline = UpliftPipeline(config=config)
-    res = pipeline.run_on_dataframe(raw_df, model_type=args.model_type, true_cate=true_cate)
+    try:
+        res = pipeline.run_on_dataframe(raw_df, model_type=args.model_type, true_cate=true_cate)
+    except ValueError as exc:
+        parser.error(str(exc))
     r = res.report
     print(f"=== Uplift Report ({args.model_type}) ===")
     print(

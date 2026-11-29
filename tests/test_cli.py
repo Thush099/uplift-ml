@@ -140,6 +140,39 @@ def test_cli_missing_dataset_reports_clean_error(tmp_path, capsys):
     assert "Dataset file not found" in capsys.readouterr().err
 
 
+def test_cli_empty_dataset_reports_clean_error(tmp_path, capsys):
+    import pytest
+
+    empty = tmp_path / "empty.csv"
+    empty.write_text("")
+    with pytest.raises(SystemExit) as excinfo:
+        main(["--data-path", str(empty)])
+    assert excinfo.value.code == 2
+    assert "No columns to parse" in capsys.readouterr().err
+
+
+def test_cli_missing_required_column_reports_clean_error(tmp_path, capsys):
+    import pytest
+
+    bad = tmp_path / "bad.csv"
+    bad.write_text("f1\n1\n2\n")
+    with pytest.raises(SystemExit) as excinfo:
+        main(["--data-path", str(bad)])
+    assert excinfo.value.code == 2
+    assert "not found" in capsys.readouterr().err
+
+
+def test_cli_no_rows_after_drop_reports_clean_error(tmp_path, capsys):
+    import pytest
+
+    hdr_only = tmp_path / "hdr.csv"
+    hdr_only.write_text("f1,f2,treatment,outcome\n")
+    with pytest.raises(SystemExit) as excinfo:
+        main(["--data-path", str(hdr_only)])
+    assert excinfo.value.code == 2
+    assert "No rows remain" in capsys.readouterr().err
+
+
 def test_cli_exports_deciles_csv_for_all_models(tmp_path):
     from main import main
 
