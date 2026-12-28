@@ -56,15 +56,11 @@ def test_preprocess_rejects_invalid_feature_columns(feature_cols, message):
 
 
 def test_preprocess_raises_on_missing_arm_or_invalid_treatment():
-    df_only_treated = pd.DataFrame(
-        {"x1": [1.0, 2.0], "treatment": [1, 1], "outcome": [0.0, 1.0]}
-    )
+    df_only_treated = pd.DataFrame({"x1": [1.0, 2.0], "treatment": [1, 1], "outcome": [0.0, 1.0]})
     with pytest.raises(ValueError, match="Both control"):
         preprocess_data(df_only_treated)
 
-    df_only_control = pd.DataFrame(
-        {"x1": [1.0, 2.0], "treatment": [0, 0], "outcome": [0.0, 1.0]}
-    )
+    df_only_control = pd.DataFrame({"x1": [1.0, 2.0], "treatment": [0, 0], "outcome": [0.0, 1.0]})
     with pytest.raises(ValueError, match="Both control"):
         preprocess_data(df_only_control)
 
@@ -92,13 +88,19 @@ def test_preprocess_rejects_non_finite_outcome_and_treatment_with_locations():
     df_nan_outcome = pd.DataFrame(
         {"x1": [1.0, 2.0, 3.0], "treatment": [0, 1, 0], "outcome": [0.0, float("nan"), 1.0]}
     )
-    with pytest.raises(ValueError, match=r"Column 'outcome' contains non-finite value\(s\) at row position\(s\) \[1\]"):
+    with pytest.raises(
+        ValueError,
+        match=r"Column 'outcome' contains non-finite value\(s\) at row position\(s\) \[1\]",
+    ):
         preprocess_data(df_nan_outcome)
 
     df_inf_outcome = pd.DataFrame(
         {"x1": [1.0, 2.0], "treatment": [0, 1], "outcome": [float("inf"), 1.0]}
     )
-    with pytest.raises(ValueError, match=r"Column 'outcome' contains non-finite value\(s\) at row position\(s\) \[0\]"):
+    with pytest.raises(
+        ValueError,
+        match=r"Column 'outcome' contains non-finite value\(s\) at row position\(s\) \[0\]",
+    ):
         preprocess_data(df_inf_outcome)
 
     df_nan_treatment = pd.DataFrame(
@@ -112,7 +114,10 @@ def test_preprocess_rejects_infinite_feature_values_with_locations():
     df_inf_feature = pd.DataFrame(
         {"x1": [1.0, float("-inf"), 3.0], "treatment": [0, 1, 0], "outcome": [0.0, 1.0, 1.0]}
     )
-    with pytest.raises(ValueError, match=r"Feature column 'x1' contains infinite value\(s\) at row position\(s\) \[1\]"):
+    with pytest.raises(
+        ValueError,
+        match=r"Feature column 'x1' contains infinite value\(s\) at row position\(s\) \[1\]",
+    ):
         preprocess_data(df_inf_feature)
 
 

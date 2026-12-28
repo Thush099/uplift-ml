@@ -1,18 +1,17 @@
 """Causal uplift meta-learner implementations: S-Learner, T-Learner, and X-Learner."""
 
 from abc import ABC, abstractmethod
-from typing import Optional, Tuple, Union
+from typing import Any
 
 import numpy as np
-import pandas as pd
 from sklearn.base import BaseEstimator, clone
 from sklearn.ensemble import GradientBoostingRegressor
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
-ArrayLike = Union[np.ndarray, pd.DataFrame]
-VectorLike = Union[np.ndarray, pd.Series]
+ArrayLike = Any
+VectorLike = Any
 
 
 def _default_outcome_estimator(random_state: int = 42) -> GradientBoostingRegressor:
@@ -39,7 +38,7 @@ def _validate_inputs(
     X: ArrayLike,
     treatment: VectorLike,
     outcome: VectorLike,
-) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     X_arr = np.asarray(X, dtype=float)
     if X_arr.ndim != 2 or X_arr.shape[0] == 0:
         raise ValueError("X must be a non-empty 2D feature matrix.")
@@ -52,7 +51,9 @@ def _validate_inputs(
 
     unique_t = set(np.unique(t_arr))
     if not unique_t.issubset({0, 1}):
-        raise ValueError(f"treatment must contain only binary values {{0, 1}}, got {sorted(unique_t)}.")
+        raise ValueError(
+            f"treatment must contain only binary values {{0, 1}}, got {sorted(unique_t)}."
+        )
 
     t_int = t_arr.astype(int)
     if np.sum(t_int == 0) == 0 or np.sum(t_int == 1) == 0:
@@ -88,12 +89,12 @@ class SLearner(BaseMetaLearner):
 
     def __init__(
         self,
-        base_estimator: Optional[BaseEstimator] = None,
+        base_estimator: BaseEstimator | None = None,
         random_state: int = 42,
     ) -> None:
         super().__init__(random_state=random_state)
         self.base_estimator = base_estimator
-        self.estimator_: Optional[BaseEstimator] = None
+        self.estimator_: BaseEstimator | None = None
 
     def fit(self, X: ArrayLike, treatment: VectorLike, outcome: VectorLike) -> "SLearner":
         X_arr, t_arr, y_arr = _validate_inputs(X, treatment, outcome)
@@ -123,13 +124,13 @@ class TLearner(BaseMetaLearner):
 
     def __init__(
         self,
-        base_estimator: Optional[BaseEstimator] = None,
+        base_estimator: BaseEstimator | None = None,
         random_state: int = 42,
     ) -> None:
         super().__init__(random_state=random_state)
         self.base_estimator = base_estimator
-        self.mu_0_: Optional[BaseEstimator] = None
-        self.mu_1_: Optional[BaseEstimator] = None
+        self.mu_0_: BaseEstimator | None = None
+        self.mu_1_: BaseEstimator | None = None
 
     def fit(self, X: ArrayLike, treatment: VectorLike, outcome: VectorLike) -> "TLearner":
         X_arr, t_arr, y_arr = _validate_inputs(X, treatment, outcome)
@@ -162,8 +163,8 @@ class XLearner(BaseMetaLearner):
 
     def __init__(
         self,
-        outcome_estimator: Optional[BaseEstimator] = None,
-        effect_estimator: Optional[BaseEstimator] = None,
+        outcome_estimator: BaseEstimator | None = None,
+        effect_estimator: BaseEstimator | None = None,
         propensity_clip_min: float = 0.01,
         propensity_clip_max: float = 0.99,
         random_state: int = 42,
@@ -176,11 +177,11 @@ class XLearner(BaseMetaLearner):
         self.propensity_clip_min = propensity_clip_min
         self.propensity_clip_max = propensity_clip_max
 
-        self.mu_0_: Optional[BaseEstimator] = None
-        self.mu_1_: Optional[BaseEstimator] = None
-        self.tau_0_: Optional[BaseEstimator] = None
-        self.tau_1_: Optional[BaseEstimator] = None
-        self.propensity_model_: Optional[Pipeline] = None
+        self.mu_0_: BaseEstimator | None = None
+        self.mu_1_: BaseEstimator | None = None
+        self.tau_0_: BaseEstimator | None = None
+        self.tau_1_: BaseEstimator | None = None
+        self.propensity_model_: Pipeline | None = None
 
     def fit(self, X: ArrayLike, treatment: VectorLike, outcome: VectorLike) -> "XLearner":
         X_arr, t_arr, y_arr = _validate_inputs(X, treatment, outcome)

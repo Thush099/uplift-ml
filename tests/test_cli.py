@@ -1,8 +1,8 @@
 """CLI smoke tests for uplift-ml benchmark and CSV execution."""
 
-from pathlib import Path
 import subprocess
 import sys
+from pathlib import Path
 
 from main import main
 from src.utils import generate_synthetic_uplift_data
@@ -106,7 +106,6 @@ def test_exit_code_gates_on_min_qini():
 
 
 def test_exit_code_rejects_non_finite_threshold():
-    import math
 
     import pytest
 
@@ -187,10 +186,7 @@ def test_cli_exports_deciles_csv_for_all_models(tmp_path):
     from main import main
 
     csv_path = tmp_path / "deciles.csv"
-    assert (
-        main(["--n-samples", "400", "--model-type", "all", "--deciles-csv", str(csv_path)])
-        == 0
-    )
+    assert main(["--n-samples", "400", "--model-type", "all", "--deciles-csv", str(csv_path)]) == 0
     rows = csv_path.read_text().strip().splitlines()
     assert rows[0].startswith("model,decile,n_samples")
     models = {row.split(",")[0] for row in rows[1:]}
@@ -198,7 +194,6 @@ def test_cli_exports_deciles_csv_for_all_models(tmp_path):
 
 
 def test_cli_qini_csv_write_failure_is_clean(tmp_path, capsys):
-    import pytest
 
     from main import main
 
@@ -213,10 +208,7 @@ def test_cli_exports_qini_csv_for_all_models(tmp_path):
     from main import main
 
     csv_path = tmp_path / "qini.csv"
-    assert (
-        main(["--n-samples", "400", "--model-type", "all", "--qini-csv", str(csv_path)])
-        == 0
-    )
+    assert main(["--n-samples", "400", "--model-type", "all", "--qini-csv", str(csv_path)]) == 0
     rows = csv_path.read_text().strip().splitlines()
     assert rows[0] == "model,target_fraction,model_cum_uplift,random_cum_uplift,oracle_cum_uplift"
     models = {row.split(",")[0] for row in rows[1:]}
@@ -232,7 +224,6 @@ def test_cli_exports_qini_csv_for_all_models(tmp_path):
 
 
 def test_cli_deciles_csv_write_failure_is_clean(tmp_path, capsys):
-    import pytest
 
     from main import main
 

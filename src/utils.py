@@ -1,7 +1,7 @@
 """Data loading, preprocessing, and synthetic heterogeneous uplift dataset generation."""
 
+from collections.abc import Sequence
 from pathlib import Path
-from typing import List, Optional, Sequence, Tuple, Union
 
 import numpy as np
 import pandas as pd
@@ -9,7 +9,7 @@ import pandas as pd
 _METADATA_COLS = ("true_cate", "subgroup")
 
 
-def load_data(data_path: Union[str, Path]) -> pd.DataFrame:
+def load_data(data_path: str | Path) -> pd.DataFrame:
     """Load tabular uplift dataset from CSV."""
     path = Path(data_path)
     if not path.exists():
@@ -21,7 +21,7 @@ def preprocess_data(
     data: pd.DataFrame,
     outcome_var: str = "outcome",
     treatment_var: str = "treatment",
-    feature_cols: Optional[Sequence[str]] = None,
+    feature_cols: Sequence[str] | None = None,
 ) -> pd.DataFrame:
     """Validate and clean uplift data while preserving both control (0) and treated (1) groups."""
     if not isinstance(data, pd.DataFrame):
@@ -65,9 +65,7 @@ def preprocess_data(
     if cleaned.empty:
         raise ValueError("No rows remain after dropping missing values.")
 
-    numeric_features = [
-        c for c in selected_features if pd.api.types.is_numeric_dtype(subset[c])
-    ]
+    numeric_features = [c for c in selected_features if pd.api.types.is_numeric_dtype(subset[c])]
     for col in numeric_features:
         values = cleaned[col].to_numpy(dtype=float)
         inf_rows = np.flatnonzero(np.isinf(values))
@@ -120,8 +118,8 @@ def extract_arrays(
     data: pd.DataFrame,
     outcome_var: str = "outcome",
     treatment_var: str = "treatment",
-    feature_cols: Optional[Sequence[str]] = None,
-) -> Tuple[np.ndarray, np.ndarray, np.ndarray, List[str]]:
+    feature_cols: Sequence[str] | None = None,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, list[str]]:
     """Extract numeric (X, treatment, outcome, feature_names) arrays from preprocessed data."""
     if feature_cols is None:
         excluded = {outcome_var, treatment_var, *_METADATA_COLS}

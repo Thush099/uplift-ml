@@ -1,6 +1,6 @@
 """Public package exports for uplift-ml."""
 
-from config import Config, VALID_MODEL_TYPES
+from config import VALID_MODEL_TYPES, Config
 from src.evaluation import DecileMetric, EvaluationReport, UpliftEvaluator
 from src.models import BaseMetaLearner, SLearner, TLearner, UpliftModel, XLearner
 from src.pipeline import PipelineResult, UpliftPipeline, run_benchmark

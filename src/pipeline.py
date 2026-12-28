@@ -1,13 +1,13 @@
 """End-to-end training, evaluation, and multi-learner benchmarking pipelines."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Sequence
 
 import numpy as np
 import pandas as pd
 from sklearn.model_selection import train_test_split
 
-from config import Config, VALID_MODEL_TYPES
+from config import VALID_MODEL_TYPES, Config
 from src.evaluation import EvaluationReport, UpliftEvaluator
 from src.models import BaseMetaLearner, SLearner, TLearner, XLearner
 from src.utils import (
@@ -25,7 +25,7 @@ class PipelineResult:
     model_type: str
     model: BaseMetaLearner
     report: EvaluationReport
-    feature_names: List[str]
+    feature_names: list[str]
 
 
 def _build_learner(model_type: str, config: Config) -> BaseMetaLearner:
@@ -45,14 +45,14 @@ def _build_learner(model_type: str, config: Config) -> BaseMetaLearner:
 class UpliftPipeline:
     """Trains and evaluates causal uplift meta-learners on CSV or DataFrame inputs."""
 
-    def __init__(self, config: Optional[Config] = None) -> None:
+    def __init__(self, config: Config | None = None) -> None:
         self.config = config or Config()
 
     def run_on_dataframe(
         self,
         df: pd.DataFrame,
-        model_type: Optional[str] = None,
-        true_cate: Optional[np.ndarray] = None,
+        model_type: str | None = None,
+        true_cate: np.ndarray | None = None,
     ) -> PipelineResult:
         """Preprocess DataFrame, split train/test, fit learner, and compute evaluation metrics."""
         chosen_model = model_type or self.config.model_type
@@ -104,15 +104,17 @@ class UpliftPipeline:
         if not self.config.data_path:
             raise ValueError("Config.data_path must be set when calling UpliftPipeline.run().")
         raw_df = load_data(self.config.data_path)
-        true_cate = raw_df["true_cate"].to_numpy(dtype=float) if "true_cate" in raw_df.columns else None
+        true_cate = (
+            raw_df["true_cate"].to_numpy(dtype=float) if "true_cate" in raw_df.columns else None
+        )
         return self.run_on_dataframe(raw_df, true_cate=true_cate)
 
 
 def run_benchmark(
     n_samples: int = 3000,
-    config: Optional[Config] = None,
+    config: Config | None = None,
     model_types: Sequence[str] = VALID_MODEL_TYPES,
-) -> tuple[pd.DataFrame, Dict[str, PipelineResult]]:
+) -> tuple[pd.DataFrame, dict[str, PipelineResult]]:
     """Generate synthetic heterogeneous uplift data and benchmark S/T/X-learners."""
     cfg = config or Config()
     df = generate_synthetic_uplift_data(
@@ -121,7 +123,7 @@ def run_benchmark(
     )
     true_cate = df["true_cate"].to_numpy(dtype=float)
     pipeline = UpliftPipeline(config=cfg)
-    results: Dict[str, PipelineResult] = {}
+    results: dict[str, PipelineResult] = {}
     for m_type in model_types:
         results[m_type] = pipeline.run_on_dataframe(df, model_type=m_type, true_cate=true_cate)
     return df, results

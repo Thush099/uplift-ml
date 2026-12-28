@@ -1,16 +1,15 @@
 """Configuration dataclass for causal uplift modeling pipelines."""
 
 from dataclasses import dataclass
-from typing import Optional, Tuple
 
-VALID_MODEL_TYPES: Tuple[str, ...] = ("S-learner", "T-learner", "X-learner")
+VALID_MODEL_TYPES: tuple[str, ...] = ("S-learner", "T-learner", "X-learner")
 
 
 @dataclass
 class Config:
     """Configuration for uplift training, propensity clipping, and evaluation."""
 
-    data_path: Optional[str] = None
+    data_path: str | None = None
     model_type: str = "X-learner"
     outcome_var: str = "outcome"
     treatment_var: str = "treatment"

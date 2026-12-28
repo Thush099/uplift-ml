@@ -70,7 +70,9 @@ def test_xlearner_handles_imbalanced_treatment_split_and_clips_propensity():
 
     assert propensities.min() >= 0.01
     assert propensities.max() <= 0.99
-    report = UpliftEvaluator().evaluate(y_true=y, treatment=t, uplift_pred=preds, true_cate=true_cate)
+    report = UpliftEvaluator().evaluate(
+        y_true=y, treatment=t, uplift_pred=preds, true_cate=true_cate
+    )
     assert report.qini_coefficient > 0.20
     assert report.auuc > 0.0
 

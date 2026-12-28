@@ -2,7 +2,7 @@
 
 from dataclasses import asdict, dataclass, field
 from numbers import Integral
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 import numpy as np
 
@@ -10,7 +10,8 @@ from src.models import VectorLike
 
 
 def _trapezoid(y: np.ndarray, x: np.ndarray) -> float:
-    trapz_fn = getattr(np, "trapezoid", None) or getattr(np, "trapz")
+    trapz_fn = getattr(np, "trapezoid", None) or getattr(np, "trapz", None)
+    assert trapz_fn is not None
     return float(trapz_fn(y, x))
 
 
@@ -23,11 +24,11 @@ class DecileMetric:
     n_treated: int
     n_control: int
     mean_predicted_uplift: float
-    mean_outcome_treated: Optional[float]
-    mean_outcome_control: Optional[float]
-    observed_uplift: Optional[float]
+    mean_outcome_treated: float | None
+    mean_outcome_control: float | None
+    observed_uplift: float | None
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
 
@@ -48,13 +49,13 @@ class EvaluationReport:
     auuc: float
     random_auuc: float
     auuc_gain: float
-    pehe: Optional[float] = None
-    true_ate: Optional[float] = None
-    uplift_by_decile: List[DecileMetric] = field(default_factory=list)
-    qini_curve: List[float] = field(default_factory=list)
-    oracle_qini_curve: List[float] = field(default_factory=list)
+    pehe: float | None = None
+    true_ate: float | None = None
+    uplift_by_decile: list[DecileMetric] = field(default_factory=list)
+    qini_curve: list[float] = field(default_factory=list)
+    oracle_qini_curve: list[float] = field(default_factory=list)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "n_samples": self.n_samples,
             "n_treated": self.n_treated,
@@ -80,6 +81,8 @@ class EvaluationReport:
 class UpliftEvaluator:
     """Computes ranking, calibration, and heterogeneous effect metrics for uplift predictions."""
 
+    n_deciles: int
+
     def __init__(self, n_deciles: int = 10) -> None:
         if isinstance(n_deciles, bool) or not isinstance(n_deciles, Integral) or n_deciles < 2:
             raise ValueError("n_deciles must be an integer >= 2.")
@@ -90,7 +93,7 @@ class UpliftEvaluator:
         y_true: VectorLike,
         treatment: VectorLike,
         uplift_pred: VectorLike,
-        true_cate: Optional[VectorLike] = None,
+        true_cate: VectorLike | None = None,
     ) -> EvaluationReport:
         """Evaluate predicted individual treatment effects against observed outcomes."""
         y = np.asarray(y_true, dtype=float).ravel()
@@ -108,7 +111,9 @@ class UpliftEvaluator:
 
         unique_t = set(np.unique(t))
         if not unique_t.issubset({0, 1}) or 0 not in unique_t or 1 not in unique_t:
-            raise ValueError("Both control (0) and treated (1) samples are required for evaluation.")
+            raise ValueError(
+                "Both control (0) and treated (1) samples are required for evaluation."
+            )
         t = t.astype(int)
 
         n_samples = len(y)
@@ -123,8 +128,8 @@ class UpliftEvaluator:
         auuc, random_auuc = self._compute_auuc(y, t, pred)
         deciles = self._compute_uplift_by_decile(y, t, pred)
 
-        pehe: Optional[float] = None
-        true_ate: Optional[float] = None
+        pehe: float | None = None
+        true_ate: float | None = None
         if true_cate is not None:
             tau = np.asarray(true_cate, dtype=float).ravel()
             if len(tau) != n_samples:
@@ -220,12 +225,12 @@ class UpliftEvaluator:
 
     def _compute_uplift_by_decile(
         self, y: np.ndarray, t: np.ndarray, pred: np.ndarray
-    ) -> List[DecileMetric]:
+    ) -> list[DecileMetric]:
         order = np.argsort(-pred, kind="mergesort")
         n_bins = min(self.n_deciles, len(order))
         bins = np.array_split(order, n_bins)
 
-        deciles: List[DecileMetric] = []
+        deciles: list[DecileMetric] = []
         for idx, bin_indices in enumerate(bins, start=1):
             t_bin = t[bin_indices]
             y_bin = y[bin_indices]
@@ -237,9 +242,7 @@ class UpliftEvaluator:
             y_t_mean = float(np.mean(y_bin[t_mask])) if n_t > 0 else None
             y_c_mean = float(np.mean(y_bin[c_mask])) if n_c > 0 else None
             obs_uplift = (
-                y_t_mean - y_c_mean
-                if y_t_mean is not None and y_c_mean is not None
-                else None
+                y_t_mean - y_c_mean if y_t_mean is not None and y_c_mean is not None else None
             )
             deciles.append(
                 DecileMetric(

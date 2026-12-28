@@ -2,19 +2,19 @@
 
 import argparse
 import csv
+import logging
 import math
 import sys
-from typing import Dict, Optional
 
 import pandas as pd
 
-from config import Config, VALID_MODEL_TYPES
+from config import VALID_MODEL_TYPES, Config
 from src.evaluation import EvaluationReport
 from src.pipeline import PipelineResult, UpliftPipeline, run_benchmark
 from src.utils import load_data
 
 
-def _format_benchmark_table(results: Dict[str, PipelineResult]) -> str:
+def _format_benchmark_table(results: dict[str, PipelineResult]) -> str:
     lines = [
         "=== Causal Uplift Meta-Learner Benchmark (Synthetic Heterogeneous CATE) ===",
         (
@@ -49,7 +49,9 @@ def _format_subgroup_summary(df: pd.DataFrame) -> str:
         .sort_values("mean_true_cate", ascending=False)
     )
     for name, row in summary.iterrows():
-        lines.append(f"  - {name:<14} n={int(row['count']):>4} | true_cate={row['mean_true_cate']:+.4f}")
+        lines.append(
+            f"  - {name:<14} n={int(row['count']):>4} | true_cate={row['mean_true_cate']:+.4f}"
+        )
     return "\n".join(lines)
 
 
@@ -66,9 +68,7 @@ DECILES_CSV_FIELDS = (
 )
 
 
-def write_deciles_csv(
-    named_reports: list[tuple[str, EvaluationReport]], path: str
-) -> None:
+def write_deciles_csv(named_reports: list[tuple[str, EvaluationReport]], path: str) -> None:
     """Write uplift-by-decile rows for one or more fitted models to a CSV."""
     with open(path, "w", newline="") as fh:
         writer = csv.writer(fh)
@@ -90,9 +90,7 @@ def write_deciles_csv(
                 )
 
 
-def _export_deciles(
-    named_reports: list[tuple[str, EvaluationReport]], path: str
-) -> Optional[str]:
+def _export_deciles(named_reports: list[tuple[str, EvaluationReport]], path: str) -> str | None:
     try:
         write_deciles_csv(named_reports, path)
     except OSError as exc:
@@ -109,9 +107,7 @@ QINI_CSV_FIELDS = (
 )
 
 
-def write_qini_csv(
-    named_reports: list[tuple[str, EvaluationReport]], path: str
-) -> None:
+def write_qini_csv(named_reports: list[tuple[str, EvaluationReport]], path: str) -> None:
     """Write Qini-curve points (model vs random baseline vs oracle) for plotting."""
     with open(path, "w", newline="") as fh:
         writer = csv.writer(fh)
@@ -136,9 +132,7 @@ def write_qini_csv(
                 )
 
 
-def _export_qini(
-    named_reports: list[tuple[str, EvaluationReport]], path: str
-) -> Optional[str]:
+def _export_qini(named_reports: list[tuple[str, EvaluationReport]], path: str) -> str | None:
     try:
         write_qini_csv(named_reports, path)
     except OSError as exc:
@@ -148,9 +142,9 @@ def _export_qini(
 
 def _export_csvs(
     named_reports: list[tuple[str, EvaluationReport]],
-    deciles_path: Optional[str],
-    qini_path: Optional[str],
-) -> Optional[str]:
+    deciles_path: str | None,
+    qini_path: str | None,
+) -> str | None:
     """Write the optional deciles/Qini CSV exports, returning the first error."""
     if deciles_path:
         error = _export_deciles(named_reports, deciles_path)
@@ -256,7 +250,7 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def exit_code_for(reports: list[EvaluationReport], min_qini: Optional[float]) -> int:
+def exit_code_for(reports: list[EvaluationReport], min_qini: float | None) -> int:
     """Map evaluation reports to a process exit code under a Qini gate.
 
     Returns 0 when no threshold is given or every model meets it, and 1 when any
@@ -272,7 +266,10 @@ def exit_code_for(reports: list[EvaluationReport], min_qini: Optional[float]) ->
     return 1 if any(r.qini_coefficient < min_qini for r in reports) else 0
 
 
-def main(argv: Optional[list[str]] = None) -> int:
+logger = logging.getLogger("uplift_ml")
+
+
+def main(argv: list[str] | None = None) -> int:
     """Execute synthetic benchmark or CSV uplift evaluation."""
     parser = build_parser()
     args = parser.parse_args(argv)
